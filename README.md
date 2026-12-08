@@ -1,22 +1,28 @@
-# Telekom ID (formerly COSMOTE id) SDK for tvOS
+# Telekom ID (formerly COSMOTE id) SDK for iOS and tvOS
 
-Version 4.0.0. A Swift package of prebuilt binaries: add it to your tvOS app and
-`import CosmoteID`.
+Version 4.0.1-beta.1. A Swift package of prebuilt binaries: add it to your iPhone or Apple TV app
+and `import CosmoteID`.
 
-Telekom ID is the one account a user has across Telekom Greece's apps. On tvOS this SDK draws two
-flows in your app: **sign-in** (by phone number or e-mail, with a one-time code or password, or
-with a QR code the user scans with their phone) and **account activation** from an invitation
-code. It keeps the session and hands your app the signed-in user. Every other account feature
-(profile, addresses, cards) is done on a phone.
+Telekom ID is the one account a user has across Telekom Greece's apps. This SDK draws its flows in
+your app, keeps the session, and hands your app the signed-in user.
+
+- **On iPhone** it is version 4 of the Cosmote ID iOS SDK you may know as the 3.x pod: sign-in,
+  activation, fast login (PIN and Face ID), profile, addresses, cards, QR login and the rest. See
+  [iOS](#ios).
+- **On Apple TV** it draws two flows: **sign-in** (by phone number or e-mail, with a one-time code
+  or password, or with a QR code the user scans with their phone) and **account activation** from
+  an invitation code. Every other account feature (profile, addresses, cards) is done on a phone.
+  See [tvOS](#tvos).
 
 The module and type names (`CosmoteID`, `CosmoteIDManager`, `CosmoteIDSignIn`) keep the old
 name, so code written against the iOS pod reads the same.
 
 ## Requirements
 
-- tvOS 17 or later
+- iOS 15 or later, or tvOS 17 or later
 - Xcode 27.2 or later
-- An Apple silicon Mac. The simulator slice is arm64 only; there is no Intel slice.
+- An Apple silicon Mac. The simulator slices are arm64 only; there is no Intel slice, so an
+  Intel Mac or an Intel CI runner cannot link the SDK.
 - A login for `libraries.thinkdesquared.com` in `~/.netrc`, as in the next section
 
 ## Credentials
@@ -33,31 +39,192 @@ login <login you were given>
 password <password you were given>
 ```
 
-Without it, Xcode reports that it could not download `CosmoteID.xcframework.zip`.
+Without it, Xcode reports that it could not download one of the package's
+`.xcframework.zip` files.
+
+**Xcode downloads the binaries for both platforms**, whichever your app targets: Swift Package
+Manager fetches every binary in a package when it resolves it. Your app links and embeds only its
+own platform's, so its size is not affected.
 
 ## Add it to your project
 
 In Xcode: File → Add Package Dependencies…, enter `https://github.com/Desquared/telekom-id`,
-choose version 4.0.0, and add the `CosmoteID` library to your tvOS target.
+choose version 4.0.1-beta.1, and add the `CosmoteID` library to your iOS or tvOS target.
 
 Or in a `Package.swift`:
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/Desquared/telekom-id", exact: "4.0.0")
+    .package(url: "https://github.com/Desquared/telekom-id", exact: "4.0.1-beta.1")
 ],
-// in your tvOS target:
+// in your iOS or tvOS target:
 dependencies: [
     .product(name: "CosmoteID", package: "telekom-id")
 ]
 ```
 
 When you build from the command line, use a concrete simulator such as
-`-destination 'platform=tvOS Simulator,name=Apple TV 4K (3rd generation)'`, not
-`generic/platform=tvOS Simulator`. The generic destination also builds x86_64, which this
-package does not contain.
+`-destination 'platform=tvOS Simulator,name=Apple TV 4K (3rd generation)'` or
+`-destination 'platform=iOS Simulator,name=iPhone 16'`, not `generic/platform=…`. A generic
+destination also builds x86_64, which this package does not contain.
 
-## Use it
+## Swift 6: `switch` needs `@unknown default`
+
+The SDK is a binary built with library evolution, so every enum it returns may gain cases in a
+later version. A `switch` over one — `SignOutResult`, `ProfileOutcome`, `QRCodeLoginResult`,
+`AuthorizeAssetResult`, `SessionRefreshOutcome`, … — needs an `@unknown default:` branch. Without
+it, Swift 5 warns ("switch covers known cases, but … may have additional unknown values") and the
+Swift 6 language mode **fails to compile**.
+
+```swift
+switch result {
+case .success: …
+case .serverNotNotified(let message): …
+case .notSignedIn: …
+@unknown default: …
+}
+```
+
+The Kotlin enums seen from Swift (`SafeLoginState`, `ContractType`, `SdkLanguage`) need a plain
+`default:` for the same reason.
+
+# iOS
+
+## Use it on iPhone
+
+**Info.plist, required.** Without this key the SDK crashes the first time one of its screens
+appears (its screens are drawn with Compose Multiplatform, which checks it then, not at launch):
+
+```xml
+<key>CADisableMinimumFrameDurationOnPhone</key>
+<true/>
+```
+
+Add as well, when your app uses the feature: `NSFaceIDUsageDescription` (fast login; without it
+the user can only use the PIN), `NSCameraUsageDescription` (QR login, the avatar),
+`NSPhotoLibraryUsageDescription` (the avatar), `NSLocationWhenInUseUsageDescription` (addresses).
+
+Configure the SDK once, at launch:
+
+```swift
+import CosmoteID
+
+CosmoteIDManager.sharedInstance.configure(
+    channel: "<your channel>",
+    environment: .production,      // or .uat
+    theme: theme
+)
+```
+
+Calling `configure()` again starts the SDK over and signs the user out; to change the look later,
+call `reapplyTheme(_:darkTheme:)`. Other arguments, all optional: `appName:`, `isNonCosmoteApp:`,
+`supportsMultipleLanguages:`, `languageResponsible:` (`.host` or `.sdk`), `activationSupport:`,
+`maxPinAttempts:` (default 10), `maxBackgroundSeconds:` (default 30), `signInTicketChannel:`,
+`scopes:`, `logLevel:` (keep `.none` in release).
+
+Present the sign-in:
+
+```swift
+CosmoteIDSignIn.start(forViewController: self, completionBlock: { user in
+    // the signed-in UserProfile, or nil when no session was made
+}, cancelBlock: {
+    // the user left without signing in
+})
+```
+
+Every completion is called on the main thread. A user who is already signed in is signed back in
+without a form. The overload whose completion is `(UserProfile?, SdkSession?, ContractsAndServices?)`
+also hands over the session and the contracts; pass `errorBlock:` to hear the one case the sign-in
+cannot go on (a sign-in flow the SDK has no screen for).
+
+**SwiftUI.** Every entry point has two forms: `start(forViewController:…)` presents full screen and
+dismisses itself; `makeViewController(…)` returns the controller for you to present, and you
+dismiss it in the completion. Give an embedded controller `.ignoresSafeArea()`: the SDK insets its
+own screens for the notch, the home indicator and the keyboard, and without the modifier SwiftUI
+insets them a second time.
+
+## What the SDK offers on iPhone
+
+| | entry point |
+|---|---|
+| sign-in | `CosmoteIDSignIn.start(forViewController:completionBlock:cancelBlock:)` |
+| account activation | `CosmoteIDActivation.start(forViewController:code:completionBlock:cancelBlock:)` |
+| QR login (scan with the phone) | `CosmoteIDSignIn.startQRCodeLogin(forViewController:cameraDelegate:completionBlock:)` |
+| fast login settings (PIN, Face ID) | `DeviceAuthManager.startLoginOptions(onViewController:)` |
+| profile, contact details, password | `CosmoteIDProfile.start(forViewController:closeAfterSave:completionBlock:)` |
+| addresses | `CosmoteIDAddresses.start(…)`, `CosmoteIDAddresses.startAddAddress(extraFields:…)` |
+| cards and standing orders | `CosmoteIDCards.start(forViewController:paymentChannel:successUrl:failureUrl:topUpDelegate:completionBlock:)` |
+| add an asset | `CosmoteIDAddAsset.start(forViewController:)` |
+| security, account deletion | `CosmoteIDSecurity.start(forViewController:completionBlock:)` |
+| vertical authorization | `CosmoteIDVerticalAuthorization.start(forViewController:verticalSystem:…)` |
+| e-mail validation | `CosmoteIDEmailValidation.start(forViewController:email:sendNewCode:completion:)` |
+| the user's avatar | `UserAvatarView` + `bindController(viewController:cameraDelegate:)` |
+
+Calls without a screen are on `CosmoteIDManager.sharedInstance`: `signOut`, `refreshSession`,
+`session` (tokens, guid, installation id), `contractsAndServices`, `requestUserDetails`,
+`requestSsoToken`, `requestChannelToken`, `registerPushNotification`, `addresses.…`,
+`payments.…` and more. Jump to Definition on `CosmoteIDManager` shows them all.
+
+A file that names one of the SDK's model types (`ContractModel`, the `CRM*` types,
+`UserAddress`, `PaymentMethods`, `SafeLoginState`, …) also does `import CosmoteIDKotlin`; it comes
+with the package.
+
+## Signed in, signed out, locked
+
+`CosmoteIDManager.sharedInstance.observeSession { state in }` reports `.signedIn`, `.locked`,
+`.expired` and `.signedOut(reason)`. It is called at once with the current state, then on every
+change; keep the returned subscription and call `dispose()` on it when you stop listening. The SDK
+signs out by itself on a server logout (`.signedOut(.server)`), an account deletion
+(`.accountDeleted`) and too many wrong PINs (`.tooManyPinAttempts`): act on those. `.signedOut(.user)`
+is your own `signOut` or "forgot PIN", already reported where it started.
+
+**The background lock.** For a user with fast login on, coming back after more than
+`maxBackgroundSeconds` locks the session: SDK calls wait, and the state becomes `.locked` from
+`.signedIn` or `.expired`. Open the unlock screen then:
+
+```swift
+var previous: CosmoteIDSession?
+subscription = CosmoteIDManager.sharedInstance.observeSession { state in
+    let wasOpen = previous == .signedIn || previous == .expired
+    previous = state
+    guard state == .locked, wasOpen else { return }
+    DeviceAuthManager.startUnlock(onViewController: topMostViewController) { outcome in
+        // .unlocked: carry on. .signedOut: the SDK signed out ("forgot PIN" or the attempt limit).
+        // .signInRequired: open CosmoteIDSignIn.start.
+    }
+}
+```
+
+If your app locked its own screens after a time in the background, this replaces it.
+
+## Coming from the 3.x iOS pod (iOS)
+
+Version 4 replaces the 3.x pod; there is no compatibility layer. `CosmoteIDManager` and `Theme`
+keep their names, every other 3.x manager (`SignInManager`, `UserDetailsManager`,
+`AddressesManager`, …) is replaced by the entry points above, and `LoginResponse` by
+`CosmoteIDManager.sharedInstance.session` and `.contractsAndServices`. Users who are signed in
+with 3.x stay signed in after the update, including a fast-login user, with the same PIN.
+
+The full mapping, call by call, is the migration guide for your AI coding agent that comes with
+each version from your Telekom ID contact. In short:
+
+- **The pod goes.** Remove `pod 'CosmoteID'` (and the Desquared spec repository line, if no other
+  pod uses it) and add this package. The pod's own dependencies (`Alamofire`, `JOSESwift`,
+  `CryptoSwift`, …) no longer come with it: add those your code imports itself.
+- **`configure`:** `enviroment:` is now `environment:`; `isCosmoteApp: x` is
+  `isNonCosmoteApp: !x`; `connectionTimeout`, `paymentsData` and `useSessionId` are gone (the
+  payment values go to `CosmoteIDCards.start`).
+- **Results are enums** now, not `Bool`s, and the language is set with `SdkText.setLanguage(_:)`
+  rather than handed back.
+- **The look:** the 3.x colour properties still work but are deprecated, except the secondary
+  button's and the form's; the `id_sdk_*` tokens are the shorter route. The `UIFont` properties
+  are gone: set the font names (`regularFontName`, `mediumFontName`, `boldFontName`, …) and the
+  sizes by role. `Theme` is `final`. `configure()` prints the colour properties that have no
+  effect and the font names that do not resolve.
+
+# tvOS
+
+## Use it on Apple TV
 
 Configure the SDK once, at launch:
 
@@ -114,6 +281,10 @@ the arrow keys and Return, or with the Apple TV Remote window (Window › Show A
 
 ## Customizing
 
+**On iPhone, set your logo before you release.** The OTP and PIN screens show `theme.logo`
+(drawn at 3:1). Without it they show the SDK's generic fallback
+instead of your logo. Ask Telekom ID for the logo if you do not have one.
+
 Everything visual is set through one `Theme`, passed to `configure()`. Anything you leave unset
 keeps the SDK default.
 
@@ -167,7 +338,8 @@ system font is used.
 **Images.** The tvOS screens use your `closeButtonImage`, `backButtonImage` and
 `checkMarkButtonImage` when you set them. You can also set these with
 `SdkImages.set(.close, image)`, `.back` and `.checkmark`. The other image properties are not
-used on tvOS.
+used on tvOS. A close or back image that is a template (`.alwaysTemplate`) is painted
+`toolbarButtonColor`; any other is drawn in its own colours.
 
 **Language.** `CosmoteIDSignIn.start` and `makeViewController` take `language:` (`.el` or `.en`).
 The flag switch on the login screen shows when `configure` has `supportsMultipleLanguages: true`
@@ -181,7 +353,7 @@ and `languageResponsible: .sdk`; with `.host`, the default, it is hidden.
 **Every property.** In Xcode, Jump to Definition on `Theme` shows all of them. Autocomplete on
 a `Theme` value lists them too.
 
-## Coming from the 3.x iOS pod
+## Coming from the 3.x iOS pod (tvOS)
 
 If your iOS app already builds a `Theme` for the Cosmote ID pod, start from that code. This is
 version 4 of the same SDK; the `Theme` is the same class with the same purpose.
@@ -264,12 +436,12 @@ unchanged. Any 3.x colour property not in this table is not used on tvOS.
 | Toolbar / navigation bar | `toolbarProgressColor` (new in 4.0) | `id_sdk_toolbarProgressColor` | `id_sdk_basicText` |
 <!-- COLOR-TABLE:END -->
 
-## Updating
+# Updating
 
 Each version is a tag in this repository. Change the version in Xcode, or in your
 `Package.swift`, and resolve again.
 
-## License
+# License
 
 Proprietary. The Telekom ID (formerly COSMOTE id) SDK is the property of Desquared, and you may use it only with
 Desquared's written permission. This repository being public does not grant any right to use
