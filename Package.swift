@@ -1,5 +1,5 @@
 // swift-tools-version:5.9
-// Cosmote ID SDK 4.0.1-beta.1 for iOS and tvOS. Built with Xcode 27.2.
+// Cosmote ID SDK 4.0.1 for iOS and tvOS. Built with Xcode 27.3.
 // Generated with each release — do not edit by hand.
 import PackageDescription
 
@@ -13,10 +13,10 @@ let package = Package(
         .library(name: "CosmoteID", targets: ["CosmoteIDLink"])
     ],
     targets: [
-        .binaryTarget(name: "CosmoteIDiOS", url: "https://libraries.thinkdesquared.com/CosmoteID/4.0.1-beta.1/CosmoteIDiOS.xcframework.zip", checksum: "bc7b92112a433f63e8d75945412645fb2b2d16202b8f53502a3eda605ef93e4d"),
-        .binaryTarget(name: "CosmoteIDKotliniOS", url: "https://libraries.thinkdesquared.com/CosmoteID/4.0.1-beta.1/CosmoteIDKotliniOS.xcframework.zip", checksum: "a5b946e8393cabefbfc4dea4cbf5abbca717f99e0447ed84304cd01e06604240"),
-        .binaryTarget(name: "CosmoteIDtvOS", url: "https://libraries.thinkdesquared.com/TelekomID-tvOS/4.0.1-beta.1/CosmoteIDtvOS.xcframework.zip", checksum: "47903af8adb0639c93b93e324c5b3b963085178875f1f37992775310bb458540"),
-        .binaryTarget(name: "CosmoteIDKotlintvOS", url: "https://libraries.thinkdesquared.com/TelekomID-tvOS/4.0.1-beta.1/CosmoteIDKotlintvOS.xcframework.zip", checksum: "ceef2bb80253d67f310e0986152b04b7fb3fc2a83e3b0e22c59708bceab5e6cc"),
+        .binaryTarget(name: "CosmoteIDiOS", url: "https://libraries.thinkdesquared.com/CosmoteID/4.0.1/CosmoteIDiOS.xcframework.zip", checksum: "c54c1bc16fedd5c270da571a83a38d6b5fd3934b68605e9016e39e60795e6268"),
+        .binaryTarget(name: "CosmoteIDKotliniOS", url: "https://libraries.thinkdesquared.com/CosmoteID/4.0.1/CosmoteIDKotliniOS.xcframework.zip", checksum: "0957c45a9b287e6d5c79ac7e08077ae6dc21a16936d092624334ea15110d0be1"),
+        .binaryTarget(name: "CosmoteIDtvOS", url: "https://libraries.thinkdesquared.com/TelekomID-tvOS/4.0.1/CosmoteIDtvOS.xcframework.zip", checksum: "8500d265fea6449575be046198e485bdd490e17a47a72550a4f20419842180d1"),
+        .binaryTarget(name: "CosmoteIDKotlintvOS", url: "https://libraries.thinkdesquared.com/TelekomID-tvOS/4.0.1/CosmoteIDKotlintvOS.xcframework.zip", checksum: "f7822ce14bc47f952d13552b3a9131072cf31e7f4f0a1f7b310deadf3b266408"),
         .target(name: "CosmoteIDLink", dependencies: [
             .target(name: "CosmoteIDiOS", condition: .when(platforms: [.iOS])),
             .target(name: "CosmoteIDKotliniOS", condition: .when(platforms: [.iOS])),

@@ -1,6 +1,6 @@
 # Telekom ID (formerly COSMOTE id) SDK for iOS and tvOS
 
-Version 4.0.1-beta.1. A Swift package of prebuilt binaries: add it to your iPhone or Apple TV app
+Version 4.0.1. A Swift package of prebuilt binaries: add it to your iPhone or Apple TV app
 and `import CosmoteID`.
 
 Telekom ID is the one account a user has across Telekom Greece's apps. This SDK draws its flows in
@@ -20,7 +20,7 @@ name, so code written against the iOS pod reads the same.
 ## Requirements
 
 - iOS 15 or later, or tvOS 17 or later
-- Xcode 27.2 or later
+- Xcode 27.3 or later
 - An Apple silicon Mac. The simulator slices are arm64 only; there is no Intel slice, so an
   Intel Mac or an Intel CI runner cannot link the SDK.
 - A login for `libraries.thinkdesquared.com` in `~/.netrc`, as in the next section
@@ -49,13 +49,13 @@ own platform's, so its size is not affected.
 ## Add it to your project
 
 In Xcode: File → Add Package Dependencies…, enter `https://github.com/Desquared/telekom-id`,
-choose version 4.0.1-beta.1, and add the `CosmoteID` library to your iOS or tvOS target.
+choose version 4.0.1, and add the `CosmoteID` library to your iOS or tvOS target.
 
 Or in a `Package.swift`:
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/Desquared/telekom-id", exact: "4.0.1-beta.1")
+    .package(url: "https://github.com/Desquared/telekom-id", exact: "4.0.1")
 ],
 // in your iOS or tvOS target:
 dependencies: [
